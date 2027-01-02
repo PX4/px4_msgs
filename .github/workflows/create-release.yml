@@ -28,6 +28,8 @@ permissions:
 jobs:
   create-release:
     runs-on: ubuntu-latest
+    # PX4 pushes the branch and the tag of a release together, so this runs twice
+    concurrency: create-release
     steps:
       - uses: actions/checkout@v7
         with:
