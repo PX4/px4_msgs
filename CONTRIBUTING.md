@@ -45,7 +45,7 @@ By participating, you are expected to uphold our [Code of Conduct](CODE_OF_CONDU
 Releases are automated end to end:
 
 1. The upstream PX4 message-sync bot updates `main`/`release/**` and bumps the package version. The [`Create GitHub release`](.github/workflows/create-release.yml) workflow detects a new `vX.Y.Z` and publishes a GitHub release, with notes auto-generated from the message/service diff against the previous release by [`scripts/generate_release_notes.sh`](scripts/generate_release_notes.sh).
-2. The same workflow then runs [`Package (.deb)`](.github/workflows/package.yml), which builds the Debian packages for every supported ROS 2 distribution and architecture and attaches them to the release. It can also be started by hand with the tag of a release.
+2. The same workflow then runs [`Package (.deb)`](.github/workflows/package.yml), which builds the Debian packages for every supported ROS 2 distribution and architecture and attaches them to the release. To rebuild the packages for an existing release, run `Package (.deb)` by hand with its `vX.Y.Z` tag. This replaces any assets with the same file names (`--clobber`). Leave the tag blank to build without uploading to a release.
 3. Publishing a release also triggers the [`Release to rosdistro (bloom)`](.github/workflows/release.yml) workflow, which opens the release pull request against [`ros/rosdistro`](https://github.com/ros/rosdistro) so the package is built by the official ROS build farm. This needs the one-time setup below.
 
 The in-repo [`CHANGELOG.rst`](CHANGELOG.rst) can be regenerated from the tag history at any time with [`scripts/generate_changelog.sh --in-place`](scripts/generate_changelog.sh).
@@ -54,7 +54,7 @@ The in-repo [`CHANGELOG.rst`](CHANGELOG.rst) can be regenerated from the tag his
 
 These steps must be done once by a maintainer before the automation is fully operational:
 
-- Releases use a single release repository, [`PX4/px4_msgs-release`](https://github.com/PX4/px4_msgs-release). (The separate `PX4/px4_msgs2-release` was a ROS 2-only split; it has been archived in favour of the single `px4_msgs-release` and is not referenced by any current ROS distribution.) Seed a bloom track for each current distribution (`humble`, `jazzy`, `rolling`) once with an interactive `bloom-release` using `main` as the upstream devel branch, e.g.:
+- Releases use a single release repository, [`PX4/px4_msgs-release`](https://github.com/PX4/px4_msgs-release). (The separate `PX4/px4_msgs2-release` was a ROS 2-only split; it has been archived in favour of the single `px4_msgs-release` and is not referenced by any current ROS distribution.) Seed a bloom track for each current distribution (`humble`, `jazzy`, `lyrical`, `rolling`) once with an interactive `bloom-release` using `main` as the upstream devel branch, e.g.:
 
   ```sh
   bloom-release --rosdistro jazzy --new-track px4_msgs
