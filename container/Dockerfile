@@ -21,7 +21,8 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
   dh-python \
   && rm -rf /var/lib/apt/lists/*
 
-RUN rosdep init && rosdep update
+# raw.githubusercontent.com answers with 503 now and then.
+RUN retry() { "$@" || (sleep 30; "$@") || (sleep 60; "$@"); }; retry rosdep init && retry rosdep update
 
 WORKDIR /work
 

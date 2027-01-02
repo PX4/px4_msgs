@@ -1,38 +1,39 @@
 name: Create GitHub release
 
 # Turns the message-sync activity coming from the upstream PX4 bot into a
-# GitHub release, which in turn drives the packaging (.deb) and rosdistro
-# (bloom) release workflows.
+# GitHub release with the Debian packages attached (package.yml).
 #
 # Triggers:
 #   * a version tag `vX.Y.Z` is pushed, or
 #   * a `release/**` branch is pushed and its package.xml version does not yet
 #     have a matching `vX.Y.Z` tag (i.e. the release line was just bumped).
 #
-# NOTE: to let the published release cascade into the `Package (.deb)` and
-# `Release to rosdistro (bloom)` workflows, set a `RELEASE_TOKEN` secret to a
-# PAT. Releases created with the default GITHUB_TOKEN do not trigger further
-# workflows. If `RELEASE_TOKEN` is absent the release is still created with the
-# default token (without the cascade).
+# NOTE: to let the published release start the `Release to rosdistro (bloom)`
+# workflow, set a `RELEASE_TOKEN` secret to a PAT. Releases created with the
+# default GITHUB_TOKEN do not trigger further workflows.
 on:
   push:
     branches:
       - 'release/**'
     tags:
-      - 'v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  create-release:
+  version:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        if: github.ref_type != 'tag'
         with:
-          fetch-depth: 0
-          fetch-tags: true
+          persist-credentials: false
 
       - name: Determine release tag
         id: ver
@@ -41,22 +42,38 @@ jobs:
             tag="${GITHUB_REF#refs/tags/}"
           else
             version="$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' package.xml | head -n1)"
-            if [ -z "${version}" ]; then
-              echo "Could not read version from package.xml" >&2
-              exit 1
-            fi
             tag="v${version}"
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a release tag of the form vX.Y.Z" >&2
+            exit 1
           fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "Release tag: ${tag}"
+
+  create-release:
+    needs: version
+    runs-on: ubuntu-latest
+    # The branch and tag pushes for one release must wait for each other.
+    # A push for another version must not cancel either pending job.
+    concurrency: create-release-${{ needs.version.outputs.tag }}
+    outputs:
+      skip: ${{ steps.exists.outputs.skip }}
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Skip if release already exists
         id: exists
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
-            echo "Release ${{ steps.ver.outputs.tag }} already exists; nothing to do."
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -65,19 +82,17 @@ jobs:
       - name: Create tag for release branch bump
         if: steps.exists.outputs.skip == 'false' && startsWith(github.ref, 'refs/heads/')
         run: |
-          tag="${{ steps.ver.outputs.tag }}"
-          if ! git rev-parse "${tag}" >/dev/null 2>&1; then
-            git tag "${tag}"
-            git push origin "${tag}"
+          if ! git rev-parse --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            git tag "${TAG}"
+            git push origin "refs/tags/${TAG}"
           fi
 
       - name: Generate release notes from message diff
         if: steps.exists.outputs.skip == 'false'
         run: |
-          tag="${{ steps.ver.outputs.tag }}"
-          ./scripts/generate_release_notes.sh "${tag}" > notes.md || true
+          ./scripts/generate_release_notes.sh "${TAG}" > notes.md || true
           if [ ! -s notes.md ]; then
-            echo "Automated release of px4_msgs ${tag}." > notes.md
+            echo "Automated release of px4_msgs ${TAG}." > notes.md
           fi
 
       - name: Create GitHub release
@@ -85,8 +100,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
-          tag="${{ steps.ver.outputs.tag }}"
-          gh release create "${tag}" \
-            --title "${tag}" \
+          gh release create "${TAG}" \
+            --title "${TAG}" \
             --notes-file notes.md \
             --target "${GITHUB_SHA}"
+
+  package:
+    needs: [version, create-release]
+    # "Re-run all jobs" finds the release, but has to build the packages again
+    if: needs.create-release.outputs.skip == 'false' || github.run_attempt > 1
+    uses: ./.github/workflows/package.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
