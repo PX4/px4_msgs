@@ -45,8 +45,8 @@ By participating, you are expected to uphold our [Code of Conduct](CODE_OF_CONDU
 Releases are automated end to end:
 
 1. The upstream PX4 message-sync bot updates `main`/`release/**` and bumps the package version. The [`Create GitHub release`](.github/workflows/create-release.yml) workflow detects a new `vX.Y.Z` and publishes a GitHub release, with notes auto-generated from the message/service diff against the previous release by [`scripts/generate_release_notes.sh`](scripts/generate_release_notes.sh).
-2. Publishing a release triggers the [`Package (.deb)`](.github/workflows/package.yml) workflow, which builds the Debian packages for every supported ROS 2 distribution and architecture and attaches them to the release.
-3. It also triggers the [`Release to rosdistro (bloom)`](.github/workflows/release.yml) workflow, which opens the release pull request against [`ros/rosdistro`](https://github.com/ros/rosdistro) so the package is built by the official ROS build farm.
+2. The same workflow then runs [`Package (.deb)`](.github/workflows/package.yml), which builds the Debian packages for every supported ROS 2 distribution and architecture and attaches them to the release. It can also be started by hand with the tag of a release.
+3. Publishing a release also triggers the [`Release to rosdistro (bloom)`](.github/workflows/release.yml) workflow, which opens the release pull request against [`ros/rosdistro`](https://github.com/ros/rosdistro) so the package is built by the official ROS build farm. This needs the one-time setup below.
 
 The in-repo [`CHANGELOG.rst`](CHANGELOG.rst) can be regenerated from the tag history at any time with [`scripts/generate_changelog.sh --in-place`](scripts/generate_changelog.sh).
 
@@ -62,4 +62,4 @@ These steps must be done once by a maintainer before the automation is fully ope
 
 - That first run also opens the pull request that adds the `release:` block for `px4_msgs` to [`ros/rosdistro`](https://github.com/ros/rosdistro) (today it has only `source:`/`doc:`, so the package is not yet built as binaries on the farm). After the tracks and the `release:` block exist, the [`Release to rosdistro (bloom)`](.github/workflows/release.yml) workflow automates subsequent releases.
 - Add a `BLOOM_GITHUB_TOKEN` repository secret: a token that can push to `PX4/px4_msgs-release` and open a pull request on `ros/rosdistro`.
-- Add a `RELEASE_TOKEN` repository secret (a PAT) so that releases created by the automation cascade into the packaging and bloom workflows. Releases created with the default `GITHUB_TOKEN` do not trigger downstream workflows.
+- Add a `RELEASE_TOKEN` repository secret (a PAT) so that releases created by the automation start the bloom workflow. Releases created with the default `GITHUB_TOKEN` do not trigger other workflows.

@@ -45,6 +45,12 @@ Once the package has completed its [build-farm release](#releasing) it is instal
 sudo apt install ros-${ROS_DISTRO}-px4-msgs
 ```
 
+If the [GitHub release](https://github.com/PX4/px4_msgs/releases) for your PX4 version has Debian packages attached, download the one for your ROS 2 distribution and architecture (`amd64` or `arm64`). For example, to install the Jazzy package:
+
+```sh
+sudo apt install ./ros-jazzy-px4-msgs_*.deb
+```
+
 You can also build a `.deb` locally — see [Building Debian packages](#building-debian-packages).
 
 ## Usage
@@ -124,7 +130,7 @@ This package is **generated, not hand-written** — keep these PX4-specific poin
 
 ## Building Debian packages
 
-Official binaries are produced by the [ROS build farm](https://build.ros.org/) via [`bloom`](https://wiki.ros.org/bloom). To build a `.deb` locally (e.g. to self-host or test packaging), use the bundled builder container, which wraps `bloom-generate rosdebian` and writes the result to `./out`:
+To build a `.deb` locally (e.g. to self-host or test packaging), use the bundled builder container, which wraps `bloom-generate rosdebian` and writes the result to `./out`:
 
 ```sh
 ./scripts/build_deb_host.sh                 # default: humble
@@ -135,7 +141,7 @@ The same packaging runs in CI for every supported distribution on `amd64` and `a
 
 ## Releasing
 
-Releases are automated: a GitHub release (created from an upstream PX4 version bump) triggers the `.deb` packaging and a `bloom` pull request to [`ros/rosdistro`](https://github.com/ros/rosdistro), using the [`PX4/px4_msgs-release`](https://github.com/PX4/px4_msgs-release) release repository. See the [release process](CONTRIBUTING.md#release-process) in CONTRIBUTING for the one-time setup.
+Releases are automated: the workflow that creates the GitHub release after an upstream PX4 version bump also builds the `.deb` packages and attaches them. The `bloom` pull request to [`ros/rosdistro`](https://github.com/ros/rosdistro), using the [`PX4/px4_msgs-release`](https://github.com/PX4/px4_msgs-release) release repository, needs the one-time setup in the [release process](CONTRIBUTING.md#release-process) first.
 
 Each ROS 2 distribution is released from the matching PX4 release line (see the table above), and `bloom` only accepts increasing versions per distribution. So a later patch on an older line (e.g. `1.16.3` after `1.17.0`) is released to the distributions that track `1.16`, and never overrides a newer release already published for another distribution.
 
