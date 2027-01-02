@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ros2_distro: [humble, jazzy, kilted, rolling, lyrical]
+        ros2_distro: [humble, jazzy, rolling, lyrical]
     steps:
       - name: Check release automation is configured
         id: guard
