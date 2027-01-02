@@ -1,19 +1,16 @@
 name: Create GitHub release
 
 # Turns the message-sync activity coming from the upstream PX4 bot into a
-# GitHub release, which in turn drives the packaging (.deb) and rosdistro
-# (bloom) release workflows.
+# GitHub release with the Debian packages attached (package.yml).
 #
 # Triggers:
 #   * a version tag `vX.Y.Z` is pushed, or
 #   * a `release/**` branch is pushed and its package.xml version does not yet
 #     have a matching `vX.Y.Z` tag (i.e. the release line was just bumped).
 #
-# NOTE: to let the published release cascade into the `Package (.deb)` and
-# `Release to rosdistro (bloom)` workflows, set a `RELEASE_TOKEN` secret to a
-# PAT. Releases created with the default GITHUB_TOKEN do not trigger further
-# workflows. If `RELEASE_TOKEN` is absent the release is still created with the
-# default token (without the cascade).
+# NOTE: to let the published release start the `Release to rosdistro (bloom)`
+# workflow, set a `RELEASE_TOKEN` secret to a PAT. Releases created with the
+# default GITHUB_TOKEN do not trigger further workflows.
 on:
   push:
     branches:
@@ -30,6 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     # PX4 pushes the branch and the tag of a release together, so this runs twice
     concurrency: create-release
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
+      skip: ${{ steps.exists.outputs.skip }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -92,3 +92,11 @@ jobs:
             --title "${tag}" \
             --notes-file notes.md \
             --target "${GITHUB_SHA}"
+
+  package:
+    needs: create-release
+    # "Re-run all jobs" finds the release, but has to build the packages again
+    if: needs.create-release.outputs.skip == 'false' || github.run_attempt > 1
+    uses: ./.github/workflows/package.yml
+    with:
+      tag: ${{ needs.create-release.outputs.tag }}
